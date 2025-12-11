@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>mumu字幕生成器</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Ctext y='96' font-size='96'%3E🪵%3C/text%3E%3C/svg%3E" />
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; margin: 0; background: #eef2f7; color: #1f2937; }
+    .wrap { max-width: 1200px; margin: 32px auto; padding: 0 24px; }
+    h1 { font-size: 24px; margin: 0 0 16px; display:flex; align-items:center; gap:10px; }
+    .panel { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 16px; box-shadow: 0 6px 20px rgba(0,0,0,0.06); }
+    .content { display: grid; grid-template-columns: 400px 1fr; gap: 18px; align-items: start; }
+    .editor { width: 100%; }
+    .row { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin-bottom: 12px; }
+    .row label { min-width: 120px; color: #374151; font-weight: 600; }
+    .field { display: flex; align-items: center; gap: 8px; }
+    .field label { min-width: auto; white-space: nowrap; }
+    input[type="number"], select { width: 150px; padding: 10px; border: 1px solid #d1d5db; border-radius: 10px; background:#f9fafb; }
+    .field input[type="number"], .field select { width: 160px; }
+    input[type="color"] { width: 36px; height: 32px; padding: 0; border: 1px solid #d1d5db; border-radius: 8px; }
+    input[type="file"] { padding: 8px; }
+    textarea { width: 100%; min-height: 160px; padding: 12px; border: 1px solid #d1d5db; border-radius: 10px; resize: vertical; background:#f9fafb; }
+    .actions { display: flex; gap: 12px; margin-top: 12px; }
+    button { height: 42px; padding: 0 18px; border: 0; border-radius: 10px; cursor: pointer; font-size: 14px; }
+    .primary { background: #10b981; color: #fff; box-shadow: 0 3px 10px rgba(16,185,129,0.25); }
+    .secondary { background: #3b82f6; color: #fff; box-shadow: 0 3px 10px rgba(59,130,246,0.25); }
+    button:disabled { background: #9ca3af; cursor: not-allowed; box-shadow:none; }
+    .preview { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 16px; text-align: right; overflow: auto; min-width: 0; box-shadow: 0 6px 20px rgba(0,0,0,0.06); }
+    .error { margin-top: 8px; color: #b91c1c; font-size: 13px; }
+    .hint { margin-top: 8px; color: #6b7280; font-size: 12px; }
+    canvas { display: block; margin-left: auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🪵 mumu字幕生成器</h1>
+    <div class="content">
+      <div class="panel editor">
+      <div class="row">
+        <label for="file">选择文件</label>
+        <input id="file" type="file" accept="image/png,image/jpeg,image/jpg,image/webp" />
+      </div>
+      <div class="row">
+        <div class="field"><label for="bgHeight">背景高度(px)</label><input id="bgHeight" type="number" min="8" max="200" value="40" /></div>
+        <div class="field"><label for="fontSize">字体大小(px)</label><input id="fontSize" type="number" min="8" max="200" value="60" /></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="fontColor">字体颜色</label><input id="fontColor" type="color" value="#ffffff" /></div>
+        <div class="field"><label for="strokeColor">轮廓颜色</label><input id="strokeColor" type="color" value="#000000" /></div>
+        <div class="field"><label for="strokeWidth">描边宽度(px)</label><input id="strokeWidth" type="number" min="0" max="10" value="10" /></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="bgColor">背景颜色</label><input id="bgColor" type="color" value="#000000" /></div>
+        <div class="field"><label for="bgAlpha">背景透明度(0–1)</label><input id="bgAlpha" type="number" min="0" max="1" step="0.05" value="0.45" /></div>
+        <div class="field"><label for="bgPad">背景内边距(px)</label><input id="bgPad" type="number" min="0" max="200" value="24" /></div>
+      </div>
+      <div class="row" style="align-items:flex-start">
+        <label for="text">字幕内容</label>
+        <textarea id="text" placeholder="每一行代表一条字幕"></textarea>
+      </div>
+      <div class="row">
+        <label for="fontFamily">字体选择</label>
+        <select id="fontFamily">
+          <option value="system-ui" selected>系统默认</option>
+          <option value="PingFang SC">苹方 PingFang SC</option>
+          <option value="Microsoft YaHei">微软雅黑 Microsoft YaHei</option>
+          <option value="Hiragino Sans GB">冬青黑体 Hiragino Sans GB</option>
+          <option value="Noto Sans SC">Noto Sans SC</option>
+          <option value="Source Han Sans SC">思源黑体 Source Han Sans SC</option>
+          <option value="Arial">Arial</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="scale">预览缩放</label>
+        <select id="scale">
+          <option value="auto" selected>自动适配</option>
+          <option value="1">100%</option>
+          <option value="0.75">75%</option>
+          <option value="0.5">50%</option>
+          <option value="0.25">25%</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button id="gen" class="primary" disabled>生成字幕图片</button>
+        <button id="save" class="secondary" disabled>保存图片</button>
+      </div>
+      <div id="msg" class="error" style="display:none"></div>
+      <div class="hint">未选择图片时无法生成。数值范围 8–200。</div>
+      </div>
+      <div class="preview">
+        <canvas id="canvas"></canvas>
+      </div>
+    </div>
+  </div>
+  <footer style="margin: 12px auto 24px; text-align:center; color:#6b7280; font-size:13px;">mumu工作室出品</footer>
+
+  <script>
+    const fileInput = document.getElementById('file');
+    const bgHeightInput = document.getElementById('bgHeight');
+    const fontSizeInput = document.getElementById('fontSize');
+    const fontColorInput = document.getElementById('fontColor');
+    const strokeColorInput = document.getElementById('strokeColor');
+    const strokeWidthInput = document.getElementById('strokeWidth');
+    const textInput = document.getElementById('text');
+    const fontFamilySelect = document.getElementById('fontFamily');
+    const bgColorInput = document.getElementById('bgColor');
+    const bgAlphaInput = document.getElementById('bgAlpha');
+    const bgPadInput = document.getElementById('bgPad');
+    const genBtn = document.getElementById('gen');
+    const saveBtn = document.getElementById('save');
+    const msg = document.getElementById('msg');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const dpr = Math.max(1, Math.floor(window.devicePixelRatio || 1));
+    const BG_COLOR = 'rgba(0,0,0,0.45)';
+    const SEP_H = 0;
+    const PAD_X = 24;
+    const BOTTOM_MARGIN = 0;
+    let img = null;
+    let generated = false;
+    let previewScale = 1;
+    let logicalW = 0;
+    let logicalH = 0;
+    let previewAuto = true;
+    const previewEl = null;
+
+    function setError(s) {
+      if (!s) { msg.style.display = 'none'; msg.textContent = ''; return; }
+      msg.style.display = 'block';
+      msg.textContent = s;
+    }
+
+    function validNumber(v) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return null;
+      if (n < 8 || n > 200) return null;
+      return Math.round(n);
+    }
+
+    function getLines() {
+      return (textInput.value || '')
+        .split('\n')
+        .map(s => s.trim())
+        .filter(s => s.length > 0);
+    }
+
+    function enableGenerateIfReady() {
+      genBtn.disabled = !img;
+    }
+
+    function setupCanvasDisplay(w, h) {
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = '';
+      canvas.style.height = '';
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.scale(dpr, dpr);
+    }
+
+    function applyPreviewScale() {
+      if (logicalW <= 0 || logicalH <= 0) return;
+      const cont = document.querySelector('.preview');
+      if (previewAuto && cont) {
+        const aw = Math.max(200, cont.clientWidth - 16);
+        const ah = Math.max(200, window.innerHeight * 0.75);
+        const s = Math.min(aw / logicalW, ah / logicalH, 1);
+        canvas.style.width = Math.round(logicalW * s) + 'px';
+        canvas.style.height = Math.round(logicalH * s) + 'px';
+      } else {
+        canvas.style.width = Math.round(logicalW * previewScale) + 'px';
+        canvas.style.height = Math.round(logicalH * previewScale) + 'px';
+      }
+    }
+
+    function fitFontToWidth(text, baseSize, maxWidth) {
+      let size = baseSize;
+      ctx.font = size + 'px ' + (fontFamilySelect.value || 'system-ui') + ', sans-serif';
+      let w = ctx.measureText(text).width;
+      while (w > maxWidth && size > 8) {
+        size -= 1;
+        ctx.font = size + 'px ' + (fontFamilySelect.value || 'system-ui') + ', sans-serif';
+        w = ctx.measureText(text).width;
+      }
+      return size;
+    }
+
+    function hexToRgb(hex) {
+      const h = (hex || '').replace('#','');
+      if (h.length === 3) {
+        const r = parseInt(h[0]+h[0],16), g = parseInt(h[1]+h[1],16), b = parseInt(h[2]+h[2],16);
+        return {r,g,b};
+      }
+      if (h.length === 6) {
+        const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
+        return {r,g,b};
+      }
+      return {r:0,g:0,b:0};
+    }
+
+    function generate() {
+      setError('');
+      if (!img) { setError('请先选择图片'); return; }
+      const bgHeight = validNumber(bgHeightInput.value);
+      const fontSizeVal = validNumber(fontSizeInput.value);
+      if (bgHeight === null || fontSizeVal === null) { setError('背景高度或字号不合法'); return; }
+      const lines = getLines();
+      if (lines.length === 0) { setError('请输入至少一行字幕'); return; }
+      const strokeW = Math.max(0, Math.min(10, Number(strokeWidthInput.value || 2)));
+      const padX = Math.max(0, Number(bgPadInput.value || 24));
+      const {r,g,b} = hexToRgb(bgColorInput.value || '#000000');
+      const alpha = Math.max(0, Math.min(1, Number(bgAlphaInput.value || 0.45)));
+      const bgFill = `rgba(${r},${g},${b},${alpha})`;
+
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      const lh = Math.max(bgHeight, (fontSizeVal || 20) + 4);
+      const appended = Math.max(0, (lines.length - 1) * (lh + SEP_H));
+      setupCanvasDisplay(w, h + appended);
+      logicalW = w;
+      logicalH = h + appended;
+      applyPreviewScale();
+
+      ctx.clearRect(0, 0, w, h + appended);
+      ctx.drawImage(img, 0, 0, w, h);
+
+      // 第一行：在原图底部整行叠加遮罩，并居中绘制
+      const firstY = h - lh;
+      ctx.fillStyle = bgFill;
+      ctx.fillRect(0, firstY, w, lh);
+      const size0 = fitFontToWidth(lines[0], fontSizeVal, w - padX * 2);
+      ctx.font = size0 + 'px ' + (fontFamilySelect.value || 'system-ui') + ', sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = strokeW;
+      ctx.strokeStyle = strokeColorInput.value || '#000000';
+      ctx.fillStyle = fontColorInput.value || '#ffffff';
+      ctx.strokeText(lines[0], w / 2, firstY + lh / 2);
+      ctx.fillText(lines[0], w / 2, firstY + lh / 2);
+
+      // 后续行：复制原图底部同高切片到下方，并叠加遮罩和居中文字
+      for (let i = 1; i < lines.length; i++) {
+        const dy = h + (i - 1) * (lh + SEP_H);
+        ctx.drawImage(img, 0, h - lh, w, lh, 0, dy, w, lh);
+        ctx.fillStyle = bgFill;
+        ctx.fillRect(0, dy, w, lh);
+        const size = fitFontToWidth(lines[i], fontSizeVal, w - padX * 2);
+        ctx.font = size + 'px ' + (fontFamilySelect.value || 'system-ui') + ', sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = strokeW;
+        ctx.strokeStyle = strokeColorInput.value || '#000000';
+        ctx.fillStyle = fontColorInput.value || '#ffffff';
+        ctx.strokeText(lines[i], w / 2, dy + lh / 2);
+        ctx.fillText(lines[i], w / 2, dy + lh / 2);
+      }
+
+      const totalH = h + appended;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = Math.max(12, Math.round((fontSizeVal || 20) * 0.6)) + 'px ' + (fontFamilySelect.value || 'system-ui') + ', sans-serif';
+      ctx.fillStyle = 'rgba(128,128,128,0.7)';
+      ctx.fillText('mumu', w - 8, totalH - 8);
+
+      generated = true;
+      saveBtn.disabled = false;
+    }
+
+    fileInput.addEventListener('change', e => {
+      setError('');
+      const f = e.target.files && e.target.files[0];
+      if (!f) { img = null; enableGenerateIfReady(); return; }
+      const type = f.type.toLowerCase();
+      if (!/image\/(png|jpeg|jpg|webp)/.test(type)) { setError('仅支持 jpg/jpeg/png/webp'); img = null; enableGenerateIfReady(); return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const im = new Image();
+        im.onload = () => { img = im; enableGenerateIfReady(); const w = im.naturalWidth || im.width; const h = im.naturalHeight || im.height; setupCanvasDisplay(w, h); logicalW = w; logicalH = h; applyPreviewScale(); ctx.clearRect(0,0,canvas.width,canvas.height); ctx.drawImage(im, 0, 0, w, h); };
+        im.onerror = () => { setError('图片加载失败，请重试'); img = null; enableGenerateIfReady(); };
+        im.src = reader.result;
+      };
+      reader.onerror = () => { setError('图片加载失败，请重试'); };
+      reader.readAsDataURL(f);
+    });
+
+    genBtn.addEventListener('click', generate);
+
+    saveBtn.addEventListener('click', () => {
+      if (!generated) return;
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'subtitle_' + Date.now() + '.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+
+    const scaleSelect = document.getElementById('scale');
+    scaleSelect.addEventListener('change', () => { const v = scaleSelect.value; if (v === 'auto') { previewAuto = true; } else { previewAuto = false; previewScale = parseFloat(v || '1') || 1; } applyPreviewScale(); });
+    window.addEventListener('resize', applyPreviewScale);
+
+    [bgHeightInput, fontSizeInput, fontColorInput, strokeColorInput, strokeWidthInput, bgColorInput, bgAlphaInput, bgPadInput, fontFamilySelect, textInput].forEach(el => {
+      el.addEventListener('input', () => { if (img) { genBtn.disabled = false; } });
+    });
+  </script>
+</body>
+</html>
